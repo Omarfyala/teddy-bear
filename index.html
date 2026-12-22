@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>I Love You Smsema</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background-color: #030306;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    canvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+      cursor: pointer;
+    }
+
+    .replay-btn {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      padding: 10px 20px;
+      background: rgba(255, 255, 255, 0.08);
+      color: rgba(255, 240, 245, 0.9);
+      border: 1px solid rgba(255, 192, 203, 0.35);
+      border-radius: 999px;
+      font-size: 14px;
+      letter-spacing: 0.5px;
+      backdrop-filter: blur(6px);
+      cursor: pointer;
+      transition: background 0.25s ease, transform 0.2s ease, border-color 0.25s ease;
+      z-index: 10;
+    }
+
+    .replay-btn:hover {
+      background: rgba(255, 105, 180, 0.22);
+      border-color: rgba(255, 182, 193, 0.7);
+      transform: translateY(-1px);
+    }
+
+    .replay-btn:active {
+      transform: scale(0.96);
+    }
+  </style>
+</head>
+<body>
+  <canvas id="scene"></canvas>
+  <button class="replay-btn" id="replayBtn" title="Replay formation">↻ Replay</button>
+
+  <script>
+    const canvas = document.getElementById("scene");
+    const ctx = canvas.getContext("2d");
+    const replayBtn = document.getElementById("replayBtn");
+
+    let width = window.innerWidth;
+    let height = window.innerHeight;
+
+    function resize() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      width = window.innerWidth;
+      height = window.innerHeight;
+      canvas.width = Math.floor(width * dpr);
+      canvas.height = Math.floor(height * dpr);
+      canvas.style.width = width + "px";
+      canvas.style.height = height + "px";
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      buildBearParticles();
+    }
+
+    const stars = [];
+    const fallingStars = [];
+    const STAR_COUNT = 160;
+
+    function initStars() {
+      stars.length = 0;
+      for (let i = 0; i < STAR_COUNT; i++) {
+        stars.push({
+          x: Math.random() * width,
+          y: Math.random() * height,
+          r: Math.random() * 1.8 + 0.4,
+          alpha: Math.random() * 0.8 + 0.2,
+          speedY: Math.random() * 0.45 + 0.12,
+          twinkleSpeed: Math.random() * 0.03 + 0.01,
+          twinklePhase: Math.random() * Math.PI * 2,
+          color: Math.random() > 0.2 ? "#ffffff" : (Math.random() > 0.5 ? "#ffd6e7" : "#dbeafe")
+        });
+      }
+    }
+
+    function spawnShootingStar() {
+      const startX = Math.random() * width * 0.9;
+      const startY = Math.random() * height * 0.35;
+      fallingStars.push({
+        x: startX,
+        y: startY,
+        vx: (Math.random() * 4 + 4.5) * (Math.random() > 0.5 ? 1 : -1),
+        vy: Math.random() * 3.5 + 3.5,
+        len: Math.random() * 75 + 45,
+        life: 1,
+        decay: Math.random() * 0.015 + 0.012
+      });
+    }
+
+    function updateAndDrawBackground() {
+      ctx.fillStyle = "#030306";
+      ctx.fillRect(0, 0, width, height);
+
+      const grad = ctx.createRadialGradient(
+        width / 2, height / 2, 10,
+        width / 2, height / 2, Math.min(width, height) * 0.5
+      );
+      grad.addColorStop(0, "rgba(255, 110, 155, 0.08)");
+      grad.addColorStop(0.5, "rgba(120, 70, 110, 0.04)");
+      grad.addColorStop(1, "rgba(3, 3, 6, 0)");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, width, height);
+
+      for (const s of stars) {
+        s.y += s.speedY;
+        s.twinklePhase += s.twinkleSpeed;
+        if (s.y > height + 4) {
+          s.y = -4;
+          s.x = Math.random() * width;
+        }
+        const a = s.alpha * (0.55 + 0.45 * Math.sin(s.twinklePhase));
+        ctx.globalAlpha = a;
+        ctx.fillStyle = s.color;
+        ctx.fillRect(s.x, s.y, s.r, s.r);
+      }
+
+      if (Math.random() < 0.012 && fallingStars.length < 3) {
+        spawnShootingStar();
+      }
+      for (let i = fallingStars.length - 1; i >= 0; i--) {
+        const fs = fallingStars[i];
+        fs.x += fs.vx;
+        fs.y += fs.vy;
+        fs.life -= fs.decay;
+
+        if (fs.life <= 0) {
+          fallingStars.splice(i, 1);
+          continue;
+        }
+
+        const norm = Math.hypot(fs.vx, fs.vy);
+        const tailX = fs.x - (fs.vx / norm) * fs.len;
+        const tailY = fs.y - (fs.vy / norm) * fs.len;
+
+        const sg = ctx.createLinearGradient(fs.x, fs.y, tailX, tailY);
+        sg.addColorStop(0, `rgba(255, 240, 248, ${fs.life})`);
+        sg.addColorStop(1, "rgba(255, 192, 203, 0)");
+
+        ctx.globalAlpha = 1;
+        ctx.strokeStyle = sg;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(fs.x, fs.y);
+        ctx.lineTo(tailX, tailY);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    const FONT = {
+      "I": ["111","010","010","010","111"],
+      "l": ["10","10","10","10","11"],
+      "o": ["000","111","101","101","111"],
+      "v": ["000","101","101","101","010"],
+      "e": ["000","111","111","100","111"],
+      "y": ["000","101","101","010","100"],
+      "u": ["000","101","101","101","111"],
+      "s": ["000","111","110","011","111"],
+      "m": ["00000","11011","10101","10101","10001"],
+      "a": ["000","111","011","101","111"],
+      " ": ["00","00","00","00","00"]
+    };
+
+    function drawPixelText(grid, startX, startY, text, colorChar) {
+      let cx = startX;
+      for (const ch of text) {
+        const glyph = FONT[ch];
+        if (!glyph) continue;
+        for (let r = 0; r < glyph.length; r++) {
+          for (let c = 0; c < glyph[r].length; c++) {
+            if (glyph[r][c] === "1") {
+              setPixel(grid, cx + c, startY + r, colorChar);
+            }
+          }
+        }
+        cx += glyph[0].length + 1;
+      }
+    }
+
+    function measurePixelText(text) {
+      let w = 0;
+      for (let i = 0; i < text.length; i++) {
+        const glyph = FONT[text[i]];
+        if (!glyph) continue;
+        w += glyph[0].length + (i < text.length - 1 ? 1 : 0);
+      }
+      return w;
+    }
+
+    function setPixel(grid, x, y, val) {
+      const ix = Math.round(x);
+      const iy = Math.round(y);
+      if (iy >= 0 && iy < grid.length && ix >= 0 && ix < grid[0].length) {
+        grid[iy][ix] = val;
+      }
+    }
+
+    function fillEllipse(grid, cx, cy, rx, ry, val) {
+      const minX = Math.floor(cx - rx - 1);
+      const maxX = Math.ceil(cx + rx + 1);
+      const minY = Math.floor(cy - ry - 1);
+      const maxY = Math.ceil(cy + ry + 1);
+      for (let y = minY; y <= maxY; y++) {
+        for (let x = minX; x <= maxX; x++) {
+          const dx = (x - cx) / rx;
+          const dy = (y - cy) / ry;
+          if (dx * dx + dy * dy <= 1) {
+            setPixel(grid, x, y, val);
+          }
+        }
+      }
+    }
+
+    function fillRoundRect(grid, x, y, w, h, r, val) {
+      for (let py = y; py < y + h; py++) {
+        for (let px = x; px < x + w; px++) {
+          const inX = px >= x + r && px < x + w - r;
+          const inY = py >= y + r && py < y + h - r;
+          if (inX || inY) {
+            setPixel(grid, px, py, val);
+          } else {
+            const cx = px < x + r ? x + r : x + w - r - 1;
+            const cy = py < y + r ? y + r : y + h - r - 1;
+            if ((px - cx) * (px - cx) + (py - cy) * (py - cy) <= r * r) {
+              setPixel(grid, px, py, val);
+            }
+          }
+        }
+      }
+    }
+
+    const GRID_W = 64;
+    const GRID_H = 68;
+
+    const PALETTE = {
+      B: "#8B5A2B",
+      L: "#B57B45",
+      D: "#5C3818",
+      M: "#E7C299",
+      K: "#1A120E",
+      P: "#FF9EB5",
+      S: "#FFF8F0",
+      R: "#F3D8C7",
+      H: "#FF3B6B",
+      T: "#D61C4E"
+    };
+
+    function createBearGrid() {
+      const grid = Array.from({ length: GRID_H }, () => Array(GRID_W).fill(null));
+      const cx = GRID_W / 2;
+
+      fillEllipse(grid, cx - 12, 11, 6.2, 6.2, "D");
+      fillEllipse(grid, cx - 12, 11, 5.1, 5.1, "B");
+      fillEllipse(grid, cx - 12, 11, 3.0, 3.0, "M");
+
+      fillEllipse(grid, cx + 12, 11, 6.2, 6.2, "D");
+      fillEllipse(grid, cx + 12, 11, 5.1, 5.1, "B");
+      fillEllipse(grid, cx + 12, 11, 3.0, 3.0, "M");
+
+      fillEllipse(grid, cx, 47, 16.5, 16.5, "D");
+      fillEllipse(grid, cx, 47, 15.2, 15.2, "B");
+      fillEllipse(grid, cx - 4, 42, 9, 8, "L");
+
+      fillEllipse(grid, cx - 12, 60, 7.2, 6.2, "D");
+      fillEllipse(grid, cx - 12, 60, 6.0, 5.0, "B");
+      fillEllipse(grid, cx - 12, 60.5, 3.3, 2.8, "M");
+      setPixel(grid, cx - 13, 59, "P");
+      setPixel(grid, cx - 11, 59, "P");
+      setPixel(grid, cx - 12, 61, "P");
+
+      fillEllipse(grid, cx + 12, 60, 7.2, 6.2, "D");
+      fillEllipse(grid, cx + 12, 60, 6.0, 5.0, "B");
+      fillEllipse(grid, cx + 12, 60.5, 3.3, 2.8, "M");
+      setPixel(grid, cx + 11, 59, "P");
+      setPixel(grid, cx + 13, 59, "P");
+      setPixel(grid, cx + 12, 61, "P");
+
+      fillEllipse(grid, cx, 22, 15.5, 13.5, "D");
+      fillEllipse(grid, cx, 22, 14.3, 12.3, "B");
+      fillEllipse(grid, cx - 5, 15, 6.5, 4.5, "L");
+
+      fillEllipse(grid, cx, 26.5, 6.2, 4.8, "M");
+
+      fillEllipse(grid, cx - 6.5, 20.5, 1.8, 2.1, "K");
+      setPixel(grid, cx - 7, 19.5, "S");
+      fillEllipse(grid, cx + 6.5, 20.5, 1.8, 2.1, "K");
+      setPixel(grid, cx + 6, 19.5, "S");
+
+      fillEllipse(grid, cx - 10, 25, 2.0, 1.1, "P");
+      fillEllipse(grid, cx + 10, 25, 2.0, 1.1, "P");
+
+      fillEllipse(grid, cx, 24.5, 1.9, 1.2, "K");
+      setPixel(grid, cx, 26, "K");
+      setPixel(grid, cx - 1, 27, "K");
+      setPixel(grid, cx - 2, 27.5, "K");
+      setPixel(grid, cx + 1, 27, "K");
+      setPixel(grid, cx + 2, 27.5, "K");
+
+      const signW = 42;
+      const signH = 23;
+      const signX = Math.floor(cx - signW / 2);
+      const signY = 34;
+
+      fillRoundRect(grid, signX, signY, signW, signH, 2, "R");
+      fillRoundRect(grid, signX + 1, signY + 1, signW - 2, signH - 2, 2, "S");
+
+      const hx = Math.floor(cx);
+      const hy = signY + 3;
+      const heart = [
+        "0110110",
+        "1111111",
+        "1111111",
+        "0111110",
+        "0011100",
+        "0001000"
+      ];
+      for (let r = 0; r < heart.length; r++) {
+        for (let c = 0; c < heart[r].length; c++) {
+          if (heart[r][c] === "1") {
+            setPixel(grid, hx - 3 + c, hy + r, "H");
+          }
+        }
+      }
+
+      const line1 = "I love you";
+      const line2 = "smsema";
+      const w1 = measurePixelText(line1);
+      const w2 = measurePixelText(line2);
+      drawPixelText(grid, Math.floor(cx - w1 / 2), signY + 10, line1, "T");
+      drawPixelText(grid, Math.floor(cx - w2 / 2), signY + 16, line2, "T");
+
+      fillEllipse(grid, signX - 1, 45, 4.5, 6.2, "D");
+      fillEllipse(grid, signX - 1, 45, 3.4, 5.1, "B");
+      fillEllipse(grid, signX + 1, 45, 2.2, 3.2, "L");
+
+      fillEllipse(grid, signX + signW, 45, 4.5, 6.2, "D");
+      fillEllipse(grid, signX + signW, 45, 3.4, 5.1, "B");
+      fillEllipse(grid, signX + signW - 2, 45, 2.2, 3.2, "L");
+
+      return grid;
+    }
+
+    let particles = [];
+    let bearBox = { x: 0, y: 0, w: 0, h: 0 };
+    let assembled = false;
+    let time = 0;
+
+    function buildBearParticles() {
+      const grid = createBearGrid();
+      const maxBearW = width * 0.85;
+      const maxBearH = height * 0.82;
+      const cellSize = Math.max(3, Math.floor(Math.min(maxBearW / GRID_W, maxBearH / GRID_H)));
+      const gap = cellSize >= 6 ? 1 : 0.4;
+      const pSize = Math.max(2, cellSize - gap);
+
+      const offsetX = Math.floor((width - GRID_W * cellSize) / 2);
+      const offsetY = Math.floor((height - GRID_H * cellSize) / 2);
+
+      bearBox = {
+        x: offsetX,
+        y: offsetY,
+        w: GRID_W * cellSize,
+        h: GRID_H * cellSize
+      };
+
+      particles = [];
+      for (let r = 0; r < GRID_H; r++) {
+        for (let c = 0; c < GRID_W; c++) {
+          const code = grid[r][c];
+          if (!code) continue;
+
+          const tx = offsetX + c * cellSize;
+          const ty = offsetY + r * cellSize;
+
+          const angle = Math.random() * Math.PI * 2;
+          const dist = Math.max(width, height) * (0.45 + Math.random() * 0.45);
+          const sx = width / 2 + Math.cos(angle) * dist;
+          const sy = height / 2 + Math.sin(angle) * dist - Math.random() * 140;
+
+          particles.push({
+            x: sx,
+            y: sy,
+            tx,
+            ty,
+            size: pSize,
+            color: PALETTE[code],
+            isGlow: code === "H" || code === "T",
+            delay: Math.random() * 90 + (GRID_H - r) * 0.5,
+            speed: 0.045 + Math.random() * 0.04,
+            vx: 0,
+            vy: 0,
+            alpha: 0
+          });
+        }
+      }
+      assembled = false;
+      time = 0;
+    }
+
+    function scatterParticles() {
+      for (const p of particles) {
+        const angle = Math.atan2(p.y - height / 2, p.x - width / 2) + (Math.random() - 0.5) * 0.8;
+        const speed = 10 + Math.random() * 20;
+        p.vx = Math.cos(angle) * speed;
+        p.vy = Math.sin(angle) * speed;
+        p.delay = 25 + Math.random() * 45;
+      }
+      assembled = false;
+      time = 0;
+    }
+
+    function updateAndDrawBear() {
+      time++;
+      let allClose = true;
+
+      for (const p of particles) {
+        if (time < p.delay) {
+          if (Math.abs(p.vx) > 0.05 || Math.abs(p.vy) > 0.05) {
+            p.x += p.vx;
+            p.y += p.vy;
+            p.vx *= 0.92;
+            p.vy *= 0.92;
+          }
+          p.alpha = Math.max(0.25, p.alpha);
+          allClose = false;
+        } else {
+          const dx = p.tx - p.x;
+          const dy = p.ty - p.y;
+          p.x += dx * p.speed;
+          p.y += dy * p.speed;
+          p.alpha = Math.min(1, p.alpha + 0.04);
+
+          if (Math.abs(dx) > 0.6 || Math.abs(dy) > 0.6) {
+            allClose = false;
+          } else {
+            p.x = p.tx;
+            p.y = p.ty;
+          }
+        }
+
+        ctx.globalAlpha = p.alpha;
+        ctx.fillStyle = p.color;
+
+        if (p.isGlow && p.alpha > 0.8) {
+          ctx.shadowColor = p.color;
+          ctx.shadowBlur = 8;
+        } else {
+          ctx.shadowBlur = 0;
+        }
+
+        ctx.fillRect(p.x, p.y, p.size, p.size);
+      }
+
+      ctx.shadowBlur = 0;
+      ctx.globalAlpha = 1;
+      assembled = allClose;
+    }
+
+    function animate() {
+      updateAndDrawBackground();
+      updateAndDrawBear();
+      requestAnimationFrame(animate);
+    }
+
+    canvas.addEventListener("click", () => {
+      scatterParticles();
+    });
+
+    replayBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      buildBearParticles();
+    });
+
+    window.addEventListener("resize", () => {
+      resize();
+      initStars();
+    });
+
+    resize();
+    initStars();
+    animate();
+  </script>
+</body>
+</html>
